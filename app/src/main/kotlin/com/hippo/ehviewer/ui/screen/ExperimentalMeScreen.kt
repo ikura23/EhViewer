@@ -35,8 +35,6 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Leaderboard
-import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Security
@@ -104,10 +102,8 @@ import com.hippo.ehviewer.collectAsState
 import com.hippo.ehviewer.download.DownloadManager
 import com.hippo.ehviewer.ui.NavGraphs
 import com.hippo.ehviewer.ui.Screen
-import com.hippo.ehviewer.ui.destinations.CommunityToplistScreenDestination
 import com.hippo.ehviewer.ui.destinations.HistoryScreenDestination
 import com.hippo.ehviewer.ui.destinations.HomePageScreenDestination
-import com.hippo.ehviewer.ui.destinations.SiteHubScreenDestination
 import com.hippo.ehviewer.ui.main.AvatarIcon
 import com.hippo.ehviewer.ui.main.FundsItem
 import com.hippo.ehviewer.ui.main.imageLimitFlow
@@ -118,6 +114,8 @@ import com.hippo.ehviewer.ui.main.resetImageLimitsAndRefresh
 import com.hippo.ehviewer.ui.navToReader
 import com.hippo.ehviewer.ui.settings.AboutSettingsContent
 import com.hippo.ehviewer.ui.settings.AdvancedSettingsContent
+import com.hippo.ehviewer.ui.theme.FestivalPixelBadge
+import com.hippo.ehviewer.ui.theme.LocalActiveFestival
 import com.hippo.ehviewer.ui.settings.DownloadSettingsContent
 import com.hippo.ehviewer.ui.settings.EhSettingsContent
 import com.hippo.ehviewer.ui.settings.PrivacySettingsContent
@@ -147,10 +145,6 @@ fun AnimatedVisibilityScope.ExperimentalMeScreen(
     var gallerySite by Settings.gallerySite.asMutableState()
     var listMode by Settings.listMode.asMutableState()
     var thumbColumns by Settings.thumbColumns.asMutableState()
-    var showPages by Settings.showGalleryPages.asMutableState()
-    var showProgress by Settings.showReadingProgress.asMutableState()
-    var showTagTranslations by Settings.showTagTranslations.asMutableState()
-    var nonHMode by Settings.nonHMode.asMutableState()
     var experimentalNewUi by Settings.experimentalNewUi.asMutableState()
 
     val historyPagingItems = rememberInVM {
@@ -212,11 +206,21 @@ fun AnimatedVisibilityScope.ExperimentalMeScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = stringResource(R.string.nav_tab_me),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-        )
+        val activeFestival = LocalActiveFestival.current
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.nav_tab_me),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            activeFestival?.let { festival ->
+                FestivalPixelBadge(festival = festival)
+            }
+        }
 
         // 账号 + 站点切换卡 + My Home 图片配额与 GP/Credits 仪表盘
         ElevatedCard(
@@ -568,94 +572,6 @@ fun AnimatedVisibilityScope.ExperimentalMeScreen(
                         }
                     }
                 }
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                MeSwitchRow(
-                    title = stringResource(R.string.settings_eh_show_gallery_pages),
-                    checked = showPages,
-                    onCheckedChange = { showPages = it },
-                )
-                MeSwitchRow(
-                    title = stringResource(R.string.settings_eh_show_reading_progress),
-                    checked = showProgress,
-                    onCheckedChange = { showProgress = it },
-                )
-                MeSwitchRow(
-                    title = stringResource(R.string.settings_eh_show_tag_translations),
-                    checked = showTagTranslations,
-                    onCheckedChange = { showTagTranslations = it },
-                )
-                MeSwitchRow(
-                    title = stringResource(R.string.settings_eh_non_h_mode),
-                    checked = nonHMode,
-                    onCheckedChange = { nonHMode = it },
-                )
-            }
-        }
-
-        // 原站广场与资讯双入口（社区贡献排行榜 + 官方公告/Hath特权/GP汇率）
-        Text(
-            text = stringResource(R.string.me_site_tools),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { navigate(CommunityToplistScreenDestination) },
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Leaderboard,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.community_toplist_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { navigate(SiteHubScreenDestination()) },
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Newspaper,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary,
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.site_hub_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
         }
 
@@ -828,27 +744,5 @@ private fun ExpandableSettingsSection(
                 content()
             }
         }
-    }
-}
-
-@Composable
-private fun MeSwitchRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

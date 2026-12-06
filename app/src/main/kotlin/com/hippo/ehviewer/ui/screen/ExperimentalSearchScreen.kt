@@ -38,7 +38,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
@@ -110,7 +109,6 @@ import com.hippo.ehviewer.client.EhUtils
 import com.hippo.ehviewer.client.data.ListUrlBuilder
 import com.hippo.ehviewer.collectAsState
 import com.hippo.ehviewer.ui.Screen
-import com.hippo.ehviewer.ui.destinations.ImageSearchScreenDestination
 import com.hippo.ehviewer.ui.experimental.ExperimentalNavEvents
 import com.hippo.ehviewer.ui.experimental.ExperimentalSearchFilterState
 import com.hippo.ehviewer.ui.experimental.LANGUAGE_FILTER_ANY
@@ -278,12 +276,6 @@ fun AnimatedVisibilityScope.ExperimentalSearchScreen(
                     IconButton(onClick = { queryText = "" }) {
                         Icon(imageVector = Icons.Default.Close, contentDescription = null)
                     }
-                }
-                IconButton(onClick = { navigate(ImageSearchScreenDestination) }) {
-                    Icon(
-                        imageVector = Icons.Default.ImageSearch,
-                        contentDescription = stringResource(R.string.image_search),
-                    )
                 }
                 IconButton(onClick = { showQuickSearchSheet = true }) {
                     Icon(

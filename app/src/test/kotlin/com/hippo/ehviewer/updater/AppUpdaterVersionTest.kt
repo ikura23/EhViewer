@@ -63,4 +63,29 @@ class AppUpdaterVersionTest {
             artifactsResp.artifacts[0].downloadLink,
         )
     }
+
+    @Test
+    fun shouldAutoCheckUpdateSupportsNeverDailyFirstOpenAndWeekly() {
+        val baseEpoch = 1_765_000_000L
+        // 0 = 不检查更新
+        assertFalse(shouldAutoCheckUpdate(0, "", "2026-12-06", 0L, baseEpoch))
+        assertFalse(shouldAutoCheckUpdate(0, "2026-12-01", "2026-12-06", baseEpoch - 999_999L, baseEpoch))
+
+        // 1 = 每日首次打开检查一次（按本地自然日去重）
+        assertTrue(shouldAutoCheckUpdate(1, "", "2026-12-06", baseEpoch, baseEpoch))
+        assertFalse(shouldAutoCheckUpdate(1, "2026-12-06", "2026-12-06", baseEpoch - 3600L, baseEpoch))
+        assertTrue(shouldAutoCheckUpdate(1, "2026-12-05", "2026-12-06", baseEpoch - 60L, baseEpoch))
+
+        // 7 = 每周检查一次
+        assertFalse(shouldAutoCheckUpdate(7, "2026-12-05", "2026-12-06", baseEpoch - 6L * 86_400L, baseEpoch))
+        assertTrue(shouldAutoCheckUpdate(7, "2026-11-28", "2026-12-06", baseEpoch - 7L * 86_400L, baseEpoch))
+
+        // 旧多档周期归一化
+        assertEquals(0, normalizeUpdateInterval(0))
+        assertEquals(1, normalizeUpdateInterval(1))
+        assertEquals(1, normalizeUpdateInterval(3))
+        assertEquals(7, normalizeUpdateInterval(7))
+        assertEquals(7, normalizeUpdateInterval(14))
+        assertEquals(7, normalizeUpdateInterval(30))
+    }
 }

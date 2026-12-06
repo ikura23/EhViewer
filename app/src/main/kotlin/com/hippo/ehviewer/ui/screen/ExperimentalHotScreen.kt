@@ -58,7 +58,6 @@ import com.hippo.ehviewer.client.data.ListUrlBuilder.Companion.MODE_WHATS_HOT
 import com.hippo.ehviewer.client.exception.NoHitsFoundException
 import com.hippo.ehviewer.collectAsState
 import com.hippo.ehviewer.ui.Screen
-import com.hippo.ehviewer.ui.destinations.CommunityToplistScreenDestination
 import com.hippo.ehviewer.ui.destinations.FavouritesScreenDestination
 import com.hippo.ehviewer.ui.destinations.MyTagsScreenDestination
 import com.hippo.ehviewer.ui.doGalleryInfoAction
@@ -182,13 +181,6 @@ fun AnimatedVisibilityScope.ExperimentalHotScreen(
                                     data.refresh()
                                 },
                                 label = { Text(text = name) },
-                            )
-                        }
-                        item(key = "community_toplists") {
-                            FilterChip(
-                                selected = false,
-                                onClick = { navigate(CommunityToplistScreenDestination) },
-                                label = { Text(text = stringResource(R.string.community_toplist_entry)) },
                             )
                         }
                     }

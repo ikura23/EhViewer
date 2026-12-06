@@ -441,23 +441,6 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isLocalDownload
                             ReaderPageSheetMeta(
                                 retry = { pageLoader.retryPage(page.index) },
                                 retryOrigin = { pageLoader.retryPage(page.index, true) },
-                                searchByImage = {
-                                    launchIO {
-                                        val hash = pageLoader.getPageSearchHash(page.index)
-                                        if (!hash.isNullOrBlank()) {
-                                            withUIContext {
-                                                navigate(
-                                                    ListUrlBuilder(
-                                                        mode = ListUrlBuilder.MODE_IMAGE_SEARCH,
-                                                        hash = hash,
-                                                    ).asDst(),
-                                                )
-                                            }
-                                        } else {
-                                            snackbar(string(R.string.reader_search_image_hash_unavailable))
-                                        }
-                                    }
-                                },
                                 share = { launchIO { with(pageLoader) { shareImage(page, info) } } },
                                 copy = { launchIO { with(pageLoader) { copy(page) } } },
                                 save = { launchIO { with(pageLoader) { save(page) } } },

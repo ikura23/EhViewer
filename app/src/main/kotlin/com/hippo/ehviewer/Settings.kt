@@ -128,7 +128,11 @@ object Settings : DataStorePreferences(null) {
     // About
     val backupBeforeUpdate = boolPref("backup_before_update", false)
     val useCIUpdateChannel = boolPref("ci_update_channel", false)
-    val updateIntervalDays = intPref("update_interval_days", 7)
+    val updateIntervalDays = intPref("update_interval_days", 1)
+
+    // Theme / Festival Pixel Skin
+    val festivalSkinMode = stringPref("festival_skin_mode", "auto")
+    val festivalPixelParticles = boolPref("festival_pixel_particles", true)
 
     // Misc
     val languageFilter = intPref("language_filter", -1)
@@ -159,6 +163,7 @@ object Settings : DataStorePreferences(null) {
     var recentToplist by stringPref("recent_toplist", "15")
     var defaultDownloadLabel by stringOrNullPref("default_download_label")
     var lastUpdateTime by longPref("last_update_time", BuildConfig.COMMIT_TIME)
+    var lastUpdateDay by stringPref("last_update_day", "")
 
     // Reader
     val cropBorder = boolPref("crop_borders", false)

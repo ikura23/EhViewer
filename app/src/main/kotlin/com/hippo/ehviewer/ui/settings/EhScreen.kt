@@ -40,12 +40,16 @@ import com.hippo.ehviewer.client.EhTagDatabase
 import com.hippo.ehviewer.client.EhUtils
 import com.hippo.ehviewer.collectAsState
 import com.hippo.ehviewer.ui.Screen
-import com.hippo.ehviewer.ui.destinations.CommunityToplistScreenDestination
 import com.hippo.ehviewer.ui.destinations.FilterScreenDestination
 import com.hippo.ehviewer.ui.destinations.MyTagsScreenDestination
 import com.hippo.ehviewer.ui.destinations.SiteHubScreenDestination
 import com.hippo.ehviewer.ui.destinations.UConfigScreenDestination
 import com.hippo.ehviewer.ui.main.NavigationIcon
+import com.hippo.ehviewer.ui.theme.FESTIVAL_SKIN_MODE_AUTO
+import com.hippo.ehviewer.ui.theme.FESTIVAL_SKIN_MODE_OFF
+import com.hippo.ehviewer.ui.theme.FestivalCalendar
+import com.hippo.ehviewer.ui.theme.FestivalId
+import com.hippo.ehviewer.ui.theme.FestivalSkins
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitSelectItem
@@ -148,10 +152,6 @@ internal fun EhSettingsContent() {
                 ) { navigate(MyTagsScreenDestination) }
             }
             Preference(
-                title = stringResource(id = R.string.community_toplist_title),
-                summary = stringResource(id = R.string.community_toplist_entry),
-            ) { navigate(CommunityToplistScreenDestination) }
-            Preference(
                 title = stringResource(id = R.string.site_hub_title),
                 summary = stringResource(id = R.string.site_hub_summary),
             ) { navigate(SiteHubScreenDestination()) }
@@ -197,6 +197,43 @@ internal fun EhSettingsContent() {
                 title = stringResource(id = R.string.black_dark_theme),
                 state = Settings.blackDarkTheme.asMutableState(),
             )
+            var festivalSkinMode by Settings.festivalSkinMode.asMutableState()
+            var showFestivalSkinPicker by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            val festivalSkinSummary = when (festivalSkinMode.trim().lowercase()) {
+                FESTIVAL_SKIN_MODE_OFF -> stringResource(id = R.string.festival_skin_mode_off)
+                FESTIVAL_SKIN_MODE_AUTO, "" -> {
+                    val todayFestival = FestivalCalendar.detectFestival()
+                    if (todayFestival != null) {
+                        val todayName = stringResource(id = FestivalSkins.specOf(todayFestival).nameRes)
+                        stringResource(id = R.string.festival_skin_auto_summary_active, todayName)
+                    } else {
+                        stringResource(id = R.string.festival_skin_mode_auto)
+                    }
+                }
+                else -> FestivalId.fromKey(festivalSkinMode)
+                    ?.let { stringResource(id = FestivalSkins.specOf(it).nameRes) }
+                    ?: stringResource(id = R.string.festival_skin_mode_auto)
+            }
+            Preference(
+                title = stringResource(id = R.string.settings_eh_festival_skin),
+                summary = festivalSkinSummary,
+            ) {
+                showFestivalSkinPicker = true
+            }
+            AnimatedVisibility(visible = !festivalSkinMode.equals(FESTIVAL_SKIN_MODE_OFF, ignoreCase = true)) {
+                SwitchPreference(
+                    title = stringResource(id = R.string.settings_eh_festival_particles),
+                    summary = stringResource(id = R.string.settings_eh_festival_particles_summary),
+                    state = Settings.festivalPixelParticles.asMutableState(),
+                )
+            }
+            if (showFestivalSkinPicker) {
+                FestivalSkinPickerDialog(
+                    currentMode = festivalSkinMode,
+                    onSelectMode = { festivalSkinMode = it },
+                    onDismiss = { showFestivalSkinPicker = false },
+                )
+            }
             SwitchPreference(
                 title = stringResource(id = R.string.harmonize_category_color),
                 state = Settings.harmonizeCategoryColor.asMutableState(),

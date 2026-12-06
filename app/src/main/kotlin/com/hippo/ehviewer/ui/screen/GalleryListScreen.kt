@@ -119,7 +119,6 @@ import com.hippo.ehviewer.collectAsState
 import com.hippo.ehviewer.ui.DrawerHandle
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.awaitSelectDate
-import com.hippo.ehviewer.ui.destinations.CommunityToplistScreenDestination
 import com.hippo.ehviewer.ui.destinations.FavouritesScreenDestination
 import com.hippo.ehviewer.ui.destinations.ProgressScreenDestination
 import com.hippo.ehviewer.ui.doGalleryInfoAction
@@ -249,14 +248,6 @@ fun AnimatedVisibilityScope.GalleryListScreen(
                     content = { Text(text = name) },
                 )
             }
-            ListItem(
-                modifier = Modifier.padding(horizontal = 4.dp).clip(CardDefaults.shape).clickable {
-                    launch { sheetState.close() }
-                    navigate(CommunityToplistScreenDestination)
-                },
-                colors = listItemOnDrawerColor(false),
-                content = { Text(text = stringResource(id = R.string.community_toplist_entry)) },
-            )
         }
     } else {
         ProvideSideSheetContent { sheetState ->

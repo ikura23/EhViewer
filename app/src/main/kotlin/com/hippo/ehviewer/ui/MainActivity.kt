@@ -184,10 +184,14 @@ import com.hippo.ehviewer.ui.screen.asDst
 import com.hippo.ehviewer.ui.screen.asDstWith
 import com.hippo.ehviewer.ui.screen.navWithUrl
 import com.hippo.ehviewer.ui.settings.showNewVersion
+import com.hippo.ehviewer.ui.theme.FestivalPixelParticlesOverlay
+import com.hippo.ehviewer.ui.theme.LocalActiveFestival
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitInputText
+import com.hippo.ehviewer.ui.updater.UpdateToastBanner
 import com.hippo.ehviewer.updater.AppUpdater
+import com.hippo.ehviewer.updater.EhRelease
 import com.hippo.ehviewer.util.AppConfig
 import com.hippo.ehviewer.util.addTextToClipboard
 import com.hippo.ehviewer.util.calculateFraction
@@ -291,6 +295,8 @@ class MainActivity : AppCompatActivity() {
 
             val hasNetwork = remember { connectivityManager.activeNetwork != null }
             val hasSignedInForMyTags by Settings.hasSignedIn.collectAsState()
+            var pendingAutoUpdateRelease by remember { mutableStateOf<EhRelease?>(null) }
+            val festivalPixelParticles by Settings.festivalPixelParticles.collectAsState()
             LaunchedEffect(hasSignedInForMyTags, hasNetwork) {
                 if (hasSignedInForMyTags) {
                     withIOContext {
@@ -306,12 +312,15 @@ class MainActivity : AppCompatActivity() {
                     runCatching { checkDownloadLocation() }
                     runCatching { checkAppLinkVerify() }
                     if (hasNetwork) {
+                        // 启动自动检查更新静默执行：发现新版本弹右上角非打扰浮窗，网络失败不弹烦人报错
                         runSuspendCatching {
                             withIOContext {
-                                AppUpdater.checkForUpdate()?.let { showNewVersion(it) }
+                                AppUpdater.checkForUpdate()
                             }
-                        }.onFailure {
-                            snackbarState.showSnackbar(getString(R.string.update_failed, it.displayString()))
+                        }.onSuccess { release ->
+                            if (release != null) {
+                                pendingAutoUpdateRelease = release
+                            }
                         }
                     } else {
                         snackbarState.showSnackbar(noNetwork)
@@ -688,6 +697,33 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                         }
+                        // 非阅读器主界面顶层轻量节日像素飘落粒子层（完全透传手势，进入阅读器自动停止隐藏）
+                        val isInReader = currentDestination?.route == ReaderScreenDestination.route
+                        FestivalPixelParticlesOverlay(
+                            festival = LocalActiveFestival.current,
+                            enabled = festivalPixelParticles && !isInReader,
+                            modifier = Modifier.matchParentSize().zIndex(8f),
+                        )
+                        // 启动发现新版本时的右上角非打扰横向圆角浮窗（可划掉 / 5.5 秒自动消失 / 点击查看详情）
+                        UpdateToastBanner(
+                            release = pendingAutoUpdateRelease.takeUnless { isInReader },
+                            onClick = { release ->
+                                pendingAutoUpdateRelease = null
+                                scope.launch {
+                                    runSuspendCatching {
+                                        showNewVersion(release)
+                                    }.onFailure {
+                                        snackbarState.showSnackbar(getString(R.string.update_failed, it.displayString()))
+                                    }
+                                }
+                            },
+                            onDismiss = { pendingAutoUpdateRelease = null },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .statusBarsPadding()
+                                .padding(top = 10.dp, end = 12.dp)
+                                .zIndex(12f),
+                        )
                         // 非下载页、非阅读器画面时的全局扫描进度悬浮条（下载页内改为列表头部内嵌卡片，避免遮挡顶部搜索栏）
                         AnimatedVisibility(
                             visible = scanProgress.running &&

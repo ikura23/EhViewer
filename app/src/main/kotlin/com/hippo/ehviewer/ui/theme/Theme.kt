@@ -39,8 +39,15 @@ fun ColorScheme.amoled(amoled: Boolean) = if (amoled) {
 @Composable
 fun EhTheme(useDarkTheme: Boolean, content: @Composable () -> Unit) {
     val amoled by Settings.blackDarkTheme.collectAsState()
+    val festivalSkinMode by Settings.festivalSkinMode.collectAsState()
+    val activeFestival = androidx.compose.runtime.remember(festivalSkinMode) {
+        FestivalCalendar.resolveActiveFestival(festivalSkinMode)
+    }
     val context = LocalContext.current
-    val colors = if (isAtLeastS) {
+    val colors = if (activeFestival != null) {
+        val spec = FestivalSkins.specOf(activeFestival)
+        if (useDarkTheme) spec.darkColors.amoled(amoled) else spec.lightColors
+    } else if (isAtLeastS) {
         if (useDarkTheme) {
             dynamicDarkColorScheme(context).amoled(amoled)
         } else {
@@ -65,9 +72,14 @@ fun EhTheme(useDarkTheme: Boolean, content: @Composable () -> Unit) {
         }
     }
 
-    MaterialTheme(colorScheme = colors, motionScheme = CustomMotionScheme) {
+    MaterialTheme(
+        colorScheme = colors,
+        shapes = if (activeFestival != null) PixelFestivalShapes else MaterialTheme.shapes,
+        motionScheme = CustomMotionScheme,
+    ) {
         val scrollbarStyle = scrollbarStyle(color = MaterialTheme.colorScheme.primary)
         CompositionLocalProvider(
+            LocalActiveFestival provides activeFestival,
             LocalContentColor provides MaterialTheme.colorScheme.onBackground,
             LocalScrollbarStyle provides scrollbarStyle,
             content = content,

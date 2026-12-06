@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileCopy
-import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
@@ -34,7 +33,6 @@ import moe.tarsin.kt.andThen
 fun ReaderPageSheetMeta(
     retry: () -> Unit,
     retryOrigin: () -> Unit,
-    searchByImage: (() -> Unit)? = null,
     share: () -> Unit,
     copy: () -> Unit,
     save: () -> Unit,
@@ -55,7 +53,6 @@ fun ReaderPageSheetMeta(
         showAds?.let { Item(icon = Icons.Default.Visibility, text = R.string.show_blocked_image, onClick = it) }
         Item(icon = Icons.Default.Refresh, text = R.string.refresh, onClick = retry)
         Item(icon = Icons.Default.Visibility, text = R.string.view_original, onClick = retryOrigin)
-        searchByImage?.let { Item(icon = Icons.Default.ImageSearch, text = R.string.reader_search_galleries_with_image, onClick = it) }
         Item(icon = Icons.Default.Share, text = R.string.action_share, onClick = share)
         Item(icon = Icons.Default.FileCopy, text = R.string.action_copy, onClick = copy)
         Item(icon = Icons.Default.Save, text = R.string.action_save, onClick = save)
