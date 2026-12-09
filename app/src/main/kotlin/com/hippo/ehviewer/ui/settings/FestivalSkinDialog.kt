@@ -44,8 +44,8 @@ import com.hippo.ehviewer.ui.theme.FestivalSkins
 
 /**
  * 节日像素风皮肤可视化选择弹窗：
- * - 顶部支持一键选择「自动跟随节日」或「关闭」；
- * - 下方展示全部 12 个常见节日的 8-bit 像素图标、主题双色块与实时预览切换。
+ * - 顶部支持一键选择「自动跟随节日（整个 12 月自动启用圣诞活景）」或「关闭」；
+ * - 下方仅展示已完成原生 90×160《蔚蓝》活景打磨的精品皮肤，做到做一个放一个。
  */
 @Composable
 fun FestivalSkinPickerDialog(

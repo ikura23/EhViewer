@@ -24,4 +24,13 @@ context(_: MainActivity)
 fun tip(@StringRes id: Int, useToast: Boolean = false) = tip(string(id), useToast)
 
 context(state: SnackbarHostState)
-suspend fun snackbar(message: String, actionLabel: String? = null, withDismissAction: Boolean = false, duration: SnackbarDuration = if (actionLabel == null) SnackbarDuration.Short else SnackbarDuration.Indefinite) = state.showSnackbar(message, actionLabel, withDismissAction, duration)
+suspend fun snackbar(
+    message: String,
+    actionLabel: String? = null,
+    withDismissAction: Boolean = true,
+    duration: SnackbarDuration = if (actionLabel == null) SnackbarDuration.Short else SnackbarDuration.Indefinite,
+) = run {
+    // 弹出新提示前先顶掉旧条，避免连续点击导致底部 Snackbar 排队堆积
+    state.currentSnackbarData?.dismiss()
+    state.showSnackbar(message, actionLabel, withDismissAction, duration)
+}

@@ -3,31 +3,46 @@ package com.hippo.ehviewer.updater
 import com.ehviewer.core.files.write
 import com.hippo.ehviewer.BuildConfig
 import com.hippo.ehviewer.EhApplication.Companion.ktorClient
+import com.hippo.ehviewer.EhApplication.Companion.noRedirectKtorClient
 import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.client.executeAndParseAs
+import com.hippo.ehviewer.ktor.reset
 import com.hippo.ehviewer.spider.timeoutBySpeed
+import com.hippo.ehviewer.util.AppConfig
 import com.hippo.ehviewer.util.copyTo
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.accept
+import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.statement.request
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.utils.io.jvm.javaio.toInputStream
 import java.time.LocalDate
 import java.util.zip.ZipInputStream
 import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
 import kotlinx.io.asSource
 import okio.Path
 import tachiyomi.data.release.Release
 
 const val API_URL = "https://api.github.com/repos/${BuildConfig.REPO_NAME}"
 const val LATEST_RELEASE_URL = "$API_URL/releases/latest"
+const val WEB_LATEST_RELEASE_URL = "https://github.com/${BuildConfig.REPO_NAME}/releases/latest"
+
+private const val GITHUB_API_ACCEPT = "application/vnd.github+json"
+private const val GITHUB_API_VERSION = "2022-11-28"
+private const val UPDATE_CHECK_TIMEOUT_MS = 20_000L
 
 object AppUpdater {
     /**
      * 检查 GitHub Releases 最新正式版本：
      * - `forceCheck = false` 时遵循设置中的「不检查(0) / 每日首次打开(1) / 每周(7)」策略；
-     * - 仅在成功拿到远端回包后才记录本次检查日期与时间戳，避免断网/临时波动吞掉当日检查机会。
+     * - 优先走 GitHub REST API（带标准 JSON Accept 头与 20 秒超时）；
+     * - 当机场共享出口 IP 遭遇 GitHub API 403 限流或接口波动时，自动降级请求网页 `/releases/latest` 302 重定向解析最新 tag 与直链；
+     * - 仅在成功拿到远端回包后才记录本次检查日期与时间戳，避免断网吞掉当日检查机会。
      */
     suspend fun checkForUpdate(forceCheck: Boolean = false): EhRelease? {
         val now = Clock.System.now()
@@ -42,34 +57,75 @@ object AppUpdater {
         )
         if (!shouldCheck) return null
 
-        // 公开版统一使用 GitHub Releases 正式更新通道，避免拉取需鉴权的 Actions Artifact 死链。
         val curVersion = BuildConfig.RAW_VERSION_NAME
-        val release = statement(LATEST_RELEASE_URL).executeAndParseAs<Release>()
+        val remoteRelease = fetchLatestReleaseWithFallback()
         Settings.lastUpdateTime = now.epochSeconds
         Settings.lastUpdateDay = today
 
-        val latestVersion = release.version.trim()
-        val description = release.info
-        val downloadUrl = release.getDownloadLinkOrNull().orEmpty()
-        val releaseLink = release.releaseLink.trim()
-        if (downloadUrl.isEmpty() && releaseLink.isEmpty()) return null
-        if (isRemoteVersionNewer(latestVersion, curVersion)) {
+        if (remoteRelease == null) return null
+        if (remoteRelease.downloadLink.isEmpty() && remoteRelease.releaseLink.isEmpty()) return null
+        return remoteRelease.takeIf { isRemoteVersionNewer(it.version, curVersion) }
+    }
+
+    /**
+     * 先请求 GitHub REST API，失败时自动降级走 `github.com/<repo>/releases/latest` 302 Location 兜底通道。
+     */
+    private suspend fun fetchLatestReleaseWithFallback(): EhRelease? {
+        val apiError = try {
+            val release = statement(LATEST_RELEASE_URL) {
+                headers[HttpHeaders.Accept] = GITHUB_API_ACCEPT
+                header("X-GitHub-Api-Version", GITHUB_API_VERSION)
+                timeout {
+                    requestTimeoutMillis = UPDATE_CHECK_TIMEOUT_MS
+                }
+            }.executeAndParseAs<Release>()
             return EhRelease(
-                version = latestVersion.removePrefix("v").removePrefix("V"),
-                changelog = description,
-                downloadLink = downloadUrl,
-                releaseLink = releaseLink,
+                version = release.version.trim().removePrefix("v").removePrefix("V"),
+                changelog = release.info,
+                downloadLink = release.getDownloadLinkOrNull().orEmpty(),
+                releaseLink = release.releaseLink.trim(),
             )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            e
         }
-        return null
+
+        // API 通道受机场 IP 403 限流或波动影响时，降级通过网页 /releases/latest 302 Location 获取最新 tag
+        return try {
+            val locationOrUrl = noRedirectKtorClient.prepareGet(WEB_LATEST_RELEASE_URL) {
+                timeout {
+                    requestTimeoutMillis = UPDATE_CHECK_TIMEOUT_MS
+                }
+            }.execute { response ->
+                val status = response.status.value
+                if (status >= 400) {
+                    throw IllegalStateException("GitHub fallback HTTP $status")
+                }
+                response.headers[HttpHeaders.Location] ?: response.request.url.toString()
+            }
+            val tag = extractReleaseTagFromLocation(locationOrUrl) ?: return null
+            buildFallbackRelease(
+                repoName = BuildConfig.REPO_NAME,
+                tag = tag,
+                abi = AppConfig.preferredAbi,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // 若降级通道同样连不上网络，抛出原始错误供界面提示
+            throw apiError
+        }
     }
 
     suspend fun downloadUpdate(url: String, path: Path) {
-        val isZip = url.endsWith("zip")
+        val isZip = url.endsWith("zip", ignoreCase = true)
         timeoutBySpeed(
             url,
             {
                 statement(url) {
+                    // 解除全局 10 秒请求总超时，避免较大 APK 在代理环境下被强杀（由 timeoutBySpeed 网速看门狗兜底）
+                    timeout { reset() }
                     // https://docs.github.com/en/rest/releases/assets?apiVersion=2022-11-28#get-a-release-asset
                     if (!isZip) accept(ContentType.Application.OctetStream)
                     it()
@@ -105,6 +161,43 @@ data class EhRelease(
     val downloadLink: String,
     val releaseLink: String = "",
 )
+
+/**
+ * 从 GitHub `/releases/latest` 的 302 `Location` 或最终 URL 中提取发布标签（例如 `.../releases/tag/v1.16.4` -> `v1.16.4`）。
+ * 若仓库尚无正式 Release（重定向回 `/releases`），返回 `null`。
+ */
+internal fun extractReleaseTagFromLocation(location: String?): String? {
+    val raw = location?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val marker = "/releases/tag/"
+    val idx = raw.indexOf(marker, ignoreCase = true)
+    if (idx < 0) return null
+    val tag = raw.substring(idx + marker.length)
+        .substringBefore('?')
+        .substringBefore('#')
+        .trim('/')
+        .trim()
+    return tag.takeIf { it.isNotEmpty() }
+}
+
+/**
+ * 根据降级解析到的 Release tag 与当前设备 ABI，构造与 `.github/workflows/build-release.yml` 严格一致的直链与发布页地址。
+ */
+internal fun buildFallbackRelease(
+    repoName: String,
+    tag: String,
+    abi: String,
+): EhRelease {
+    val cleanTag = tag.trim()
+    val cleanVersion = cleanTag.removePrefix("v").removePrefix("V")
+    val safeAbi = abi.trim().ifEmpty { "universal" }
+    val base = "https://github.com/${repoName.trim('/')}"
+    return EhRelease(
+        version = cleanVersion,
+        changelog = "",
+        downloadLink = "$base/releases/download/$cleanTag/EhViewer-$cleanTag-$safeAbi.apk",
+        releaseLink = "$base/releases/tag/$cleanTag",
+    )
+}
 
 /**
  * 判断启动时是否应自动触发 GitHub 版本检查：

@@ -7,51 +7,47 @@ import org.junit.Test
 
 class FestivalCalendarTest {
     @Test
-    fun detectsAllTwelveFestivalsAccuratelyIn2026() {
-        // 1. 元旦（含跨年夜）
-        assertEquals(FestivalId.NEW_YEAR, FestivalCalendar.detectFestival(LocalDate.of(2026, 1, 1)))
-        assertEquals(FestivalId.NEW_YEAR, FestivalCalendar.detectFestival(LocalDate.of(2026, 12, 31)))
-        // 2. 春节（2026-02-17 正月初一，含除夕 02-16 与初七 02-23）
-        assertEquals(FestivalId.SPRING_FESTIVAL, FestivalCalendar.detectFestival(LocalDate.of(2026, 2, 16)))
-        assertEquals(FestivalId.SPRING_FESTIVAL, FestivalCalendar.detectFestival(LocalDate.of(2026, 2, 17)))
-        assertEquals(FestivalId.SPRING_FESTIVAL, FestivalCalendar.detectFestival(LocalDate.of(2026, 2, 23)))
-        // 3. 元宵节（2026-03-03 正月十五 ±1 天）
-        assertEquals(FestivalId.LANTERN_FESTIVAL, FestivalCalendar.detectFestival(LocalDate.of(2026, 3, 3)))
-        // 4. 情人节（2026-02-14）
-        assertEquals(FestivalId.VALENTINES_DAY, FestivalCalendar.detectFestival(LocalDate.of(2026, 2, 14)))
-        // 5. 清明节（2026-04-05）
-        assertEquals(FestivalId.QINGMING, FestivalCalendar.detectFestival(LocalDate.of(2026, 4, 5)))
-        // 6. 劳动节（2026-05-01 ~ 05-03）
-        assertEquals(FestivalId.LABOR_DAY, FestivalCalendar.detectFestival(LocalDate.of(2026, 5, 1)))
-        // 7. 端午节（2026-06-19）
-        assertEquals(FestivalId.DRAGON_BOAT, FestivalCalendar.detectFestival(LocalDate.of(2026, 6, 19)))
-        // 8. 七夕节（2026-08-19）
-        assertEquals(FestivalId.QIXI, FestivalCalendar.detectFestival(LocalDate.of(2026, 8, 19)))
-        // 9. 中秋节（2026-09-25）
-        assertEquals(FestivalId.MID_AUTUMN, FestivalCalendar.detectFestival(LocalDate.of(2026, 9, 25)))
-        // 10. 国庆节（2026-10-01 ~ 10-07）
-        assertEquals(FestivalId.NATIONAL_DAY, FestivalCalendar.detectFestival(LocalDate.of(2026, 10, 4)))
-        // 11. 万圣节（2026-10-31）
-        assertEquals(FestivalId.HALLOWEEN, FestivalCalendar.detectFestival(LocalDate.of(2026, 10, 31)))
-        // 12. 圣诞节（2026-12-25）
-        assertEquals(FestivalId.CHRISTMAS, FestivalCalendar.detectFestival(LocalDate.of(2026, 12, 25)))
+    fun detectsChristmasAcrossEntireDecemberOnly() {
+        // 整个 12 月（12 月 1 日 ~ 12 月 31 日）均自动命中圣诞《蔚蓝》暖极光活景皮肤
+        assertEquals(FestivalId.CHRISTMAS_WINTER, FestivalCalendar.detectFestival(LocalDate.of(2026, 12, 1)))
+        assertEquals(FestivalId.CHRISTMAS_WINTER, FestivalCalendar.detectFestival(LocalDate.of(2026, 12, 7)))
+        assertEquals(FestivalId.CHRISTMAS_WINTER, FestivalCalendar.detectFestival(LocalDate.of(2026, 12, 15)))
+        assertEquals(FestivalId.CHRISTMAS_WINTER, FestivalCalendar.detectFestival(LocalDate.of(2026, 12, 25)))
+        assertEquals(FestivalId.CHRISTMAS_WINTER, FestivalCalendar.detectFestival(LocalDate.of(2026, 12, 31)))
 
-        // 普通非节日返回 null
-        assertNull(FestivalCalendar.detectFestival(LocalDate.of(2026, 12, 6)))
-        assertNull(FestivalCalendar.detectFestival(LocalDate.of(2026, 7, 15)))
+        // 非 12 月暂未上线其他精品活景皮肤，自动模式返回 null
+        assertNull(FestivalCalendar.detectFestival(LocalDate.of(2026, 1, 1)))
+        assertNull(FestivalCalendar.detectFestival(LocalDate.of(2026, 3, 20)))
+        assertNull(FestivalCalendar.detectFestival(LocalDate.of(2026, 5, 1)))
+        assertNull(FestivalCalendar.detectFestival(LocalDate.of(2026, 9, 25)))
+        assertNull(FestivalCalendar.detectFestival(LocalDate.of(2026, 10, 1)))
+        assertNull(FestivalCalendar.detectFestival(LocalDate.of(2026, 11, 30)))
     }
 
     @Test
-    fun resolvesAutoOffManualOverrideAndPriorityOnOverlap() {
-        val normalDay = LocalDate.of(2026, 12, 6)
-        assertNull(FestivalCalendar.resolveActiveFestival(FESTIVAL_SKIN_MODE_AUTO, normalDay))
-        assertNull(FestivalCalendar.resolveActiveFestival(FESTIVAL_SKIN_MODE_OFF, LocalDate.of(2026, 12, 25)))
+    fun resolvesAutoOffManualAndReleasedEntriesSafely() {
+        val nonDecemberDay = LocalDate.of(2026, 6, 15)
+        val decemberDay = LocalDate.of(2026, 12, 10)
+
+        // 自动模式：12 月生效、其他月返回 null
         assertEquals(
-            FestivalId.HALLOWEEN,
-            FestivalCalendar.resolveActiveFestival(FestivalId.HALLOWEEN.key, normalDay),
+            FestivalId.CHRISTMAS_WINTER,
+            FestivalCalendar.resolveActiveFestival(FESTIVAL_SKIN_MODE_AUTO, decemberDay),
         )
-        // 2031-10-01 中秋撞国庆，传统大节中秋优先
-        assertEquals(FestivalId.MID_AUTUMN, FestivalCalendar.detectFestival(LocalDate.of(2031, 10, 1)))
-        assertEquals(FestivalId.NATIONAL_DAY, FestivalCalendar.detectFestival(LocalDate.of(2031, 10, 4)))
+        assertNull(FestivalCalendar.resolveActiveFestival(FESTIVAL_SKIN_MODE_AUTO, nonDecemberDay))
+
+        // 关闭模式：即使在 12 月也返回 null
+        assertNull(FestivalCalendar.resolveActiveFestival(FESTIVAL_SKIN_MODE_OFF, decemberDay))
+
+        // 手动选中已开放精品皮肤（圣诞）：全年随时可预览体验
+        assertEquals(
+            FestivalId.CHRISTMAS_WINTER,
+            FestivalCalendar.resolveActiveFestival(FestivalId.CHRISTMAS_WINTER.key, nonDecemberDay),
+        )
+
+        // 尚未制作精品活景或已移除的历史旧 key 安全返回 null，不崩溃
+        assertNull(FestivalCalendar.resolveActiveFestival("national_day", decemberDay))
+        assertNull(FestivalCalendar.resolveActiveFestival(FestivalId.SPRING_EQUINOX.key, nonDecemberDay))
+        assertEquals(listOf(FestivalId.CHRISTMAS_WINTER), FestivalId.releasedEntries)
     }
 }

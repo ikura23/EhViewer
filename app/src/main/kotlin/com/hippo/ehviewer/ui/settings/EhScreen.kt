@@ -211,6 +211,7 @@ internal fun EhSettingsContent() {
                     }
                 }
                 else -> FestivalId.fromKey(festivalSkinMode)
+                    ?.takeIf { it in FestivalId.releasedEntries }
                     ?.let { stringResource(id = FestivalSkins.specOf(it).nameRes) }
                     ?: stringResource(id = R.string.festival_skin_mode_auto)
             }

@@ -130,6 +130,7 @@ fun WorkPreference(title: String, summary: String? = null, work: suspend Corouti
         ProgressDialog()
     }
     Preference(title = title, summary = summary) {
+        if (!completed) return@Preference
         completed = false
         coroutineScope.launch(block = work).invokeOnCompletion { completed = true }
     }

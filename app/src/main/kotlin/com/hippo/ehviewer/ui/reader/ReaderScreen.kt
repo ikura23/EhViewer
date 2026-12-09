@@ -137,7 +137,7 @@ private fun Background(
     color: Color,
     content: @Composable () -> Unit,
 ) = Box(Modifier.fillMaxSize().background(color), contentAlignment = Alignment.Center) {
-    EhTheme(useDarkTheme = !color.isLightColor(), content = content)
+    EhTheme(useDarkTheme = !color.isLightColor(), allowFestivalBackdrop = false, content = content)
 }
 
 @Destination<RootGraph>
@@ -453,7 +453,7 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isLocalDownload
                 }
             }
         }
-        EhTheme(useDarkTheme = !isLightBg) {
+        EhTheme(useDarkTheme = !isLightBg, allowFestivalBackdrop = false) {
             val insets = if (fullscreen) {
                 if (cutoutShort) {
                     WindowInsets()

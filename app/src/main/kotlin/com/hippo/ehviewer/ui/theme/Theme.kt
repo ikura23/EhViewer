@@ -37,16 +37,31 @@ fun ColorScheme.amoled(amoled: Boolean) = if (amoled) {
 }
 
 @Composable
-fun EhTheme(useDarkTheme: Boolean, content: @Composable () -> Unit) {
+fun EhTheme(
+    useDarkTheme: Boolean,
+    allowFestivalBackdrop: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     val amoled by Settings.blackDarkTheme.collectAsState()
     val festivalSkinMode by Settings.festivalSkinMode.collectAsState()
-    val activeFestival = androidx.compose.runtime.remember(festivalSkinMode) {
+    val resolvedFestival = androidx.compose.runtime.remember(festivalSkinMode) {
         FestivalCalendar.resolveActiveFestival(festivalSkinMode)
     }
+    // 进入阅读器（allowFestivalBackdrop = false）时彻底退出节日皮肤配色，确保漫画底色与工具栏 100% 纯净无干扰
+    val activeFestival = if (allowFestivalBackdrop) resolvedFestival else null
     val context = LocalContext.current
+    val effectiveDarkTheme = when {
+        activeFestival != null && FestivalSkins.specOf(activeFestival).forcesDarkChrome -> true
+        else -> useDarkTheme
+    }
     val colors = if (activeFestival != null) {
         val spec = FestivalSkins.specOf(activeFestival)
-        if (useDarkTheme) spec.darkColors.amoled(amoled) else spec.lightColors
+        val base = when {
+            spec.forcesDarkChrome -> spec.darkColors
+            useDarkTheme -> spec.darkColors.amoled(amoled)
+            else -> spec.lightColors
+        }
+        base.withFestivalBackdrop(allowBackdrop = true, festival = activeFestival)
     } else if (isAtLeastS) {
         if (useDarkTheme) {
             dynamicDarkColorScheme(context).amoled(amoled)
@@ -80,6 +95,7 @@ fun EhTheme(useDarkTheme: Boolean, content: @Composable () -> Unit) {
         val scrollbarStyle = scrollbarStyle(color = MaterialTheme.colorScheme.primary)
         CompositionLocalProvider(
             LocalActiveFestival provides activeFestival,
+            LocalFestivalUseDarkTheme provides effectiveDarkTheme,
             LocalContentColor provides MaterialTheme.colorScheme.onBackground,
             LocalScrollbarStyle provides scrollbarStyle,
             content = content,

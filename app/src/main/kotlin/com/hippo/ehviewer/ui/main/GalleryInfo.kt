@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -57,6 +58,10 @@ import com.hippo.ehviewer.client.parser.MyTagsParser
 import com.hippo.ehviewer.client.parser.resolveHighlightColorHex
 import com.hippo.ehviewer.download.DownloadManager
 import com.hippo.ehviewer.download.isLocal
+import com.hippo.ehviewer.ui.theme.CelesteCoverDividerColor
+import com.hippo.ehviewer.ui.theme.FestivalId
+import com.hippo.ehviewer.ui.theme.LocalActiveFestival
+import com.hippo.ehviewer.ui.theme.celesteChristmasCardChrome
 import com.hippo.ehviewer.util.FavouriteStatusRouter
 
 @Composable
@@ -70,41 +75,52 @@ fun GalleryInfoListItem(
     modifier: Modifier = Modifier,
     isInFavScene: Boolean = false,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-) = CrystalCard(
-    modifier = modifier,
-    onClick = onClick,
-    onLongClick = onLongClick,
-    interactionSource = interactionSource,
 ) {
-    Row {
-        val downloaded by DownloadManager.collectContainDownloadInfo(info.gid)
-        val localCandidate = remember(info.gid, downloaded) {
-            if (downloaded) DownloadManager.getDownloadInfo(info.gid) else null
-        }
-        with(listThumbGenerator) {
-            if (localCandidate != null) {
-                Card(modifier = Modifier.aspectRatio(DEFAULT_RATIO)) {
-                    SharedElementBox(key = "${info.gid}", shape = ShapeDefaults.Medium) {
-                        LocalDownloadThumb(
-                            info = localCandidate,
-                            animatedOnly = !localCandidate.isLocal && !info.thumbKey.isNullOrBlank() && '/' in info.thumbKey!!,
-                            sceneTag = "gallery-list",
-                            speed = PREVIEW_ANIMATED_DEFAULT_SPEED,
-                            modifier = Modifier.fillMaxSize(),
-                            fallbackContent = {
-                                EhThumbImage(key = info, modifier = Modifier.fillMaxSize())
-                            },
-                        )
+    val activeFestival = LocalActiveFestival.current
+    val isCelesteChristmas = activeFestival == FestivalId.CHRISTMAS_WINTER
+    CrystalCard(
+        modifier = modifier.celesteChristmasCardChrome(activeFestival),
+        onClick = onClick,
+        onLongClick = onLongClick,
+        interactionSource = interactionSource,
+    ) {
+        Row {
+            val downloaded by DownloadManager.collectContainDownloadInfo(info.gid)
+            val localCandidate = remember(info.gid, downloaded) {
+                if (downloaded) DownloadManager.getDownloadInfo(info.gid) else null
+            }
+            with(listThumbGenerator) {
+                if (localCandidate != null) {
+                    Card(modifier = Modifier.aspectRatio(DEFAULT_RATIO)) {
+                        SharedElementBox(key = "${info.gid}", shape = ShapeDefaults.Medium) {
+                            LocalDownloadThumb(
+                                info = localCandidate,
+                                animatedOnly = !localCandidate.isLocal && !info.thumbKey.isNullOrBlank() && '/' in info.thumbKey!!,
+                                sceneTag = "gallery-list",
+                                speed = PREVIEW_ANIMATED_DEFAULT_SPEED,
+                                modifier = Modifier.fillMaxSize(),
+                                fallbackContent = {
+                                    EhThumbImage(key = info, modifier = Modifier.fillMaxSize())
+                                },
+                            )
+                        }
                     }
+                } else {
+                    EhThumbCard(
+                        key = info,
+                        modifier = Modifier.aspectRatio(DEFAULT_RATIO),
+                    )
                 }
-            } else {
-                EhThumbCard(
-                    key = info,
-                    modifier = Modifier.aspectRatio(DEFAULT_RATIO),
+            }
+            if (isCelesteChristmas) {
+                Box(
+                    modifier = Modifier
+                        .width(2.5.dp)
+                        .fillMaxHeight()
+                        .background(CelesteCoverDividerColor),
                 )
             }
-        }
-        Column(modifier = Modifier.padding(start = 8.dp, top = 2.dp, end = 4.dp, bottom = 4.dp)) {
+            Column(modifier = Modifier.padding(start = 8.dp, top = 2.dp, end = 4.dp, bottom = 4.dp)) {
             Text(
                 text = EhUtils.getSuitableTitle(info),
                 maxLines = 2,
@@ -196,6 +212,7 @@ fun GalleryInfoListItem(
                     Text(text = info.posted.orEmpty())
                 }
             }
+        }
         }
     }
 }

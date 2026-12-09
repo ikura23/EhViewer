@@ -84,15 +84,19 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberDrawerState2
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -132,6 +136,7 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.rememberNavController
@@ -184,8 +189,11 @@ import com.hippo.ehviewer.ui.screen.asDst
 import com.hippo.ehviewer.ui.screen.asDstWith
 import com.hippo.ehviewer.ui.screen.navWithUrl
 import com.hippo.ehviewer.ui.settings.showNewVersion
-import com.hippo.ehviewer.ui.theme.FestivalPixelParticlesOverlay
+import com.hippo.ehviewer.ui.theme.FestivalPixelSceneryBackground
+import com.hippo.ehviewer.ui.theme.FestivalSkins
 import com.hippo.ehviewer.ui.theme.LocalActiveFestival
+import com.hippo.ehviewer.ui.theme.LocalFestivalUseDarkTheme
+import com.hippo.ehviewer.ui.theme.celesteChristmasNavTopBorder
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitInputText
@@ -388,7 +396,19 @@ class MainActivity : AppCompatActivity() {
 
             LaunchedEffect(Unit) {
                 tipFlow.collectLatest {
-                    snackbarState.showSnackbar(it)
+                    snackbarState.currentSnackbarData?.dismiss()
+                    snackbarState.showSnackbar(message = it, withDismissAction = true)
+                }
+            }
+            // 代码级强制自动关闭兜底：防止部分国产 ROM 或无障碍服务将普通提示条超时拉长为永久导致卡死
+            val activeSnackbarData = snackbarState.currentSnackbarData
+            LaunchedEffect(activeSnackbarData) {
+                val data = activeSnackbarData ?: return@LaunchedEffect
+                if (data.visuals.duration != SnackbarDuration.Indefinite) {
+                    delay(4_500)
+                    if (snackbarState.currentSnackbarData === data) {
+                        data.dismiss()
+                    }
                 }
             }
             val warning = stringResource(R.string.metered_network_warning)
@@ -506,6 +526,21 @@ class MainActivity : AppCompatActivity() {
                 currentRoute = currentDestination?.route,
                 topLevelRoutes = experimentalTopRoutes,
             )
+            val isInReader = currentDestination?.route == ReaderScreenDestination.route
+            val activeFestival = LocalActiveFestival.current
+            val isFestivalDark = LocalFestivalUseDarkTheme.current
+            // 当启用深色夜空类节日皮肤（如 12 月《蔚蓝》暖极光圣诞）且不在阅读器时，同步把状态栏/导航栏图标切为浅色
+            LaunchedEffect(activeFestival, isInReader, isFestivalDark) {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                val useLightIcons = !isInReader && (
+                    isFestivalDark ||
+                        (activeFestival != null && FestivalSkins.specOf(activeFestival).forcesDarkChrome)
+                    )
+                if (!isInReader) {
+                    controller.isAppearanceLightStatusBars = !useLightIcons
+                    controller.isAppearanceLightNavigationBars = !useLightIcons
+                }
+            }
             CompositionLocalProvider(
                 LocalNavDrawerState provides navDrawerState,
                 LocalSideSheetState provides sideSheetState,
@@ -514,11 +549,21 @@ class MainActivity : AppCompatActivity() {
                 LocalSnackBarFabPadding provides animateDpAsState(snackbarFabPadding, label = "SnackbarFabPadding"),
                 LocalWindowSizeClass provides adaptiveInfo.windowSizeClass,
             ) {
-                Scaffold(
+                Box(modifier = Modifier.fillMaxSize()) {
+                    // 非阅读器全屏最底层《蔚蓝》纯血 90×160 原生像素活景背景（进阅读器自动隐身停帧）
+                    FestivalPixelSceneryBackground(
+                        festival = activeFestival,
+                        visible = !isInReader,
+                        animated = festivalPixelParticles,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    Scaffold(
                     bottomBar = {
                         if (showBottomBar) {
                             val currentRoute = currentDestination?.route
-                            NavigationBar {
+                            NavigationBar(
+                                modifier = Modifier.celesteChristmasNavTopBorder(activeFestival),
+                            ) {
                                 val tabs = listOf(
                                     Triple(HomePageScreenDestination, R.string.nav_tab_home, Icons.Default.Home),
                                     Triple(ExperimentalHotScreenDestination, R.string.nav_tab_hot, Icons.Default.Whatshot),
@@ -583,7 +628,16 @@ class MainActivity : AppCompatActivity() {
                                     snackbarFabPadding = it.size.height.toDp()
                                 }
                             },
-                        )
+                        ) { data ->
+                            val dismissState = rememberSwipeToDismissBoxState()
+                            SwipeToDismissBox(
+                                state = dismissState,
+                                onDismiss = { data.dismiss() },
+                                backgroundContent = {},
+                            ) {
+                                Snackbar(snackbarData = data)
+                            }
+                        }
                     },
                 ) { scaffoldPadding ->
                     var minOffset by remember {
@@ -697,13 +751,6 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                         }
-                        // 非阅读器主界面顶层轻量节日像素飘落粒子层（完全透传手势，进入阅读器自动停止隐藏）
-                        val isInReader = currentDestination?.route == ReaderScreenDestination.route
-                        FestivalPixelParticlesOverlay(
-                            festival = LocalActiveFestival.current,
-                            enabled = festivalPixelParticles && !isInReader,
-                            modifier = Modifier.matchParentSize().zIndex(8f),
-                        )
                         // 启动发现新版本时的右上角非打扰横向圆角浮窗（可划掉 / 5.5 秒自动消失 / 点击查看详情）
                         UpdateToastBanner(
                             release = pendingAutoUpdateRelease.takeUnless { isInReader },
@@ -713,7 +760,11 @@ class MainActivity : AppCompatActivity() {
                                     runSuspendCatching {
                                         showNewVersion(release)
                                     }.onFailure {
-                                        snackbarState.showSnackbar(getString(R.string.update_failed, it.displayString()))
+                                        snackbarState.currentSnackbarData?.dismiss()
+                                        snackbarState.showSnackbar(
+                                            message = getString(R.string.update_failed, it.displayString()),
+                                            withDismissAction = true,
+                                        )
                                     }
                                 }
                             },
@@ -786,6 +837,7 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                     }
+                }
                 }
             }
         }
